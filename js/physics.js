@@ -27,10 +27,10 @@
   const COYOTE_TIME = 0.125;
   const JUMP_BUFFER = 0.145;
 
-  const PLAYER_W = 24;
-  const PLAYER_H = 38;
+  const PLAYER_W = 19;
+  const PLAYER_H = 30;
   const EXIT_W = 54;
-  const EXIT_H = 70;
+  const EXIT_H = 68;
   const GEM_RADIUS = 16;
 
   function aabbOverlap(a, b) {

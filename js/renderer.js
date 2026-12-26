@@ -1061,9 +1061,9 @@
     ctx.arc(cx, footY - 24, 38, 0, Math.PI * 2);
     ctx.fill();
 
-    // Transform around feet for squash & stretch + facing flip (scaled proportionally to 38px hitbox!)
+    // Transform around feet for squash & stretch + facing flip (sleek compact 30px hero!)
     ctx.translate(cx, footY);
-    ctx.scale(p.squashX * p.facing * 0.86, p.squashY * 0.84);
+    ctx.scale(p.squashX * p.facing * 0.68, p.squashY * 0.66);
 
     // Subtle idle bob / run bounce
     let bob = 0;
@@ -1208,7 +1208,7 @@
     ctx.save();
     ctx.fillStyle = 'rgba(0,0,0,0.28)';
     ctx.beginPath();
-    ctx.ellipse(cx, footY + 1, p.onGround ? 14 : 9, p.onGround ? 4 : 2.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, footY + 1, p.onGround ? 11 : 7, p.onGround ? 3.2 : 2, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
@@ -1217,17 +1217,17 @@
       ctx.save();
       const isYou = label === 'YOU';
       if (isYou) {
-        ctx.strokeStyle = isFire ? 'rgba(251,146,60,0.65)' : 'rgba(56,189,248,0.65)';
+        ctx.strokeStyle = isFire ? 'rgba(251,146,60,0.72)' : 'rgba(56,189,248,0.72)';
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.ellipse(cx, footY + 1, 18, 5.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx, footY + 1, 15, 4.5, 0, 0, Math.PI * 2);
         ctx.stroke();
       }
       ctx.font = 'bold 11px "Segoe UI", system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = isYou ? 'rgba(15, 23, 42, 0.9)' : 'rgba(15, 23, 42, 0.68)';
       const tw = ctx.measureText(label).width + 12;
-      roundedRectPath(ctx, cx - tw / 2, footY - 68, tw, 17, 6);
+      roundedRectPath(ctx, cx - tw / 2, footY - 58, tw, 16, 6);
       ctx.fill();
       if (isYou) {
         ctx.strokeStyle = isFire ? '#fb923c' : '#38bdf8';
@@ -1235,7 +1235,7 @@
         ctx.stroke();
       }
       ctx.fillStyle = isFire ? '#fdba74' : '#7dd3fc';
-      ctx.fillText(label, cx, footY - 56);
+      ctx.fillText(label, cx, footY - 46);
       ctx.restore();
     }
   }
