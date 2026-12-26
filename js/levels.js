@@ -28,7 +28,10 @@
   }
 
   function pool(x, floorY, w, type) {
-    return { x, y: floorY - 2, w, h: 16, type };
+    // Classic Fireboy & Watergirl proportion: pools are compact & generously jumpable (<=82px)
+    const fairW = Math.min(w, 82);
+    const shiftX = Math.round((w - fairW) / 2);
+    return { x: x + shiftX, y: floorY - 2, w: fairW, h: 15, type };
   }
 
   // ---------------------------------------------------------------------------
@@ -75,12 +78,12 @@
       // Classic gate pillar above door on Tier 4
       { x: 740, y: 170, w: 30, h: 46, kind: 'pillar' },
 
-      // Top Exit Sanctum (y=156) — twin doors on the right-side upper terrace!
-      { x: 740, y: 156, w: 516, h: 26, kind: 'moss' },
-      // Classic push-crate drop ledge on top left leading toward the sanctum bridge
-      { x: 24, y: 188, w: 420, h: 26, kind: 'moss' },
+      // Top Exit Sanctum (y=148) — twin doors on the right-side upper terrace!
+      { x: 740, y: 148, w: 516, h: 20, kind: 'moss' },
+      // Classic push-crate drop ledge raised higher so lava pool below has wide-open headroom!
+      { x: 24, y: 152, w: 340, h: 20, kind: 'moss' },
       // Stepping bridge between top-left crate terrace and top-right exit doors
-      { x: 510, y: 172, w: 150, h: 22, kind: 'stone' },
+      { x: 510, y: 162, w: 150, h: 20, kind: 'stone' },
     ],
     pools: [
       // Classic side-by-side Lava & Water pools on the bottom floor!
@@ -143,7 +146,7 @@
         w: 106,
         h: 22,
         targetX: 60,
-        targetY: 188,
+        targetY: 152,
         speed: 130,
         color: '#fbbf24',
         activators: ['l1_levYellow'],
@@ -153,7 +156,7 @@
     movingPlatforms: [],
     boxes: [
       // Classic Forest Temple pushable stone crate! Push onto l1_plateDoorL or ride down.
-      { id: 'l1_box1', x: 250, y: 152, w: 36, h: 36 },
+      { id: 'l1_box1', x: 250, y: 116, w: 36, h: 36 },
       { id: 'l1_box2', x: 640, y: 252, w: 36, h: 36 },
     ],
     fans: [],
@@ -164,12 +167,12 @@
       { id: 'l1_f2', x: 820, y: 382, type: 'fire' },
       { id: 'l1_f3', x: 420, y: 242, type: 'fire' },
       { id: 'l1_w3', x: 980, y: 242, type: 'water' },
-      { id: 'l1_f4', x: 585, y: 126, type: 'fire' },
-      { id: 'l1_w4', x: 180, y: 142, type: 'water' },
+      { id: 'l1_f4', x: 585, y: 118, type: 'fire' },
+      { id: 'l1_w4', x: 180, y: 108, type: 'water' },
     ],
     exits: {
-      fire: { x: 1020, y: 156 },
-      water: { x: 1136, y: 156 },
+      fire: { x: 1020, y: 148 },
+      water: { x: 1136, y: 148 },
     },
   };
 
@@ -190,42 +193,42 @@
     solids: [
       ...outerWalls('stone'),
 
-      { x: 470, y: 572, w: 32, h: 52, kind: 'pillar' },
-      { x: 24, y: 556, w: 478, h: 28, kind: 'stone' },
-      { x: 560, y: 556, w: 490, h: 28, kind: 'stone' },
-      { x: 1126, y: 624, w: 130, h: 24, kind: 'stone' },
-      { x: 1050, y: 556, w: 96, h: 28, kind: 'stone' },
+      { x: 470, y: 562, w: 32, h: 62, kind: 'pillar' },
+      { x: 24, y: 546, w: 478, h: 20, kind: 'stone' },
+      { x: 560, y: 546, w: 490, h: 20, kind: 'stone' },
+      { x: 1126, y: 622, w: 130, h: 20, kind: 'stone' },
+      { x: 1050, y: 546, w: 96, h: 20, kind: 'stone' },
 
-      { x: 170, y: 412, w: 930, h: 28, kind: 'stone' },
-      { x: 1130, y: 484, w: 126, h: 24, kind: 'stone' },
-      { x: 642, y: 296, w: 32, h: 44, kind: 'pillar' },
+      { x: 170, y: 408, w: 930, h: 20, kind: 'stone' },
+      { x: 1130, y: 480, w: 126, h: 20, kind: 'stone' },
+      { x: 642, y: 288, w: 32, h: 48, kind: 'pillar' },
 
-      { x: 24, y: 268, w: 450, h: 28, kind: 'stone' },
-      { x: 540, y: 268, w: 600, h: 28, kind: 'stone' },
-      { x: 24, y: 340, w: 110, h: 24, kind: 'stone' },
+      { x: 24, y: 268, w: 450, h: 20, kind: 'stone' },
+      { x: 540, y: 268, w: 600, h: 20, kind: 'stone' },
+      { x: 24, y: 338, w: 110, h: 20, kind: 'stone' },
 
-      { x: 760, y: 158, w: 496, h: 28, kind: 'stone' },
-      { x: 24, y: 182, w: 230, h: 24, kind: 'stone' },
-      { x: 580, y: 210, w: 110, h: 20, kind: 'stone' },
+      { x: 760, y: 140, w: 496, h: 20, kind: 'stone' },
+      { x: 24, y: 182, w: 230, h: 20, kind: 'stone' },
+      { x: 580, y: 206, w: 110, h: 18, kind: 'stone' },
     ],
     pools: [
       pool(260, 696, 120, 'water'),
       pool(680, 696, 130, 'lava'),
       pool(890, 696, 110, 'toxic'),
-      pool(230, 556, 120, 'lava'),
-      pool(730, 556, 120, 'water'),
-      pool(360, 412, 120, 'toxic'),
-      pool(820, 412, 120, 'lava'),
+      pool(230, 546, 120, 'lava'),
+      pool(730, 546, 120, 'water'),
+      pool(360, 408, 120, 'toxic'),
+      pool(820, 408, 120, 'lava'),
       pool(780, 268, 120, 'water'),
     ],
     plates: [
       { id: 'l2_plateG', x: 1000, y: 258, w: 62, h: 10, color: '#38bdf8' },
-      { id: 'l2_plateG2', x: 1180, y: 148, w: 62, h: 10, color: '#38bdf8' },
+      { id: 'l2_plateG2', x: 1180, y: 130, w: 62, h: 10, color: '#38bdf8' },
     ],
     levers: [
       { id: 'l2_lev1', x: 420, y: 696, color: '#fbbf24', state: false },
-      { id: 'l2_lev2', x: 96, y: 556, color: '#c084fc', state: false },
-      { id: 'l2_lev3', x: 1030, y: 412, color: '#34d399', state: false },
+      { id: 'l2_lev2', x: 186, y: 546, color: '#c084fc', state: false },
+      { id: 'l2_lev3', x: 1030, y: 408, color: '#34d399', state: false },
     ],
     doors: [
       {
@@ -243,7 +246,7 @@
       {
         id: 'l2_door2',
         x: 644,
-        y: 340,
+        y: 336,
         w: 28,
         h: 72,
         color: '#c084fc',
@@ -257,11 +260,11 @@
       {
         id: 'l2_elev1',
         x: 56,
-        y: 556,
+        y: 546,
         w: 96,
-        h: 22,
+        h: 20,
         targetX: 56,
-        targetY: 412,
+        targetY: 408,
         speed: 135,
         color: '#34d399',
         activators: ['l2_lev3'],
@@ -272,9 +275,9 @@
         x: 1146,
         y: 268,
         w: 96,
-        h: 22,
+        h: 20,
         targetX: 1146,
-        targetY: 158,
+        targetY: 140,
         speed: 135,
         color: '#38bdf8',
         activators: ['l2_plateG', 'l2_plateG2'],
@@ -286,22 +289,22 @@
       { id: 'l2_box1', x: 930, y: 232, w: 36, h: 36 },
     ],
     fans: [
-      // Wide-open sunlit updraft from the y=484 right ledge straight up to Tier 4 (y=268)!
-      { id: 'l2_fan1', x: 1166, y: 268, w: 68, h: 216, force: 1960, maxLift: -290, color: '#fde047' },
+      // Wide-open sunlit updraft from the y=480 right ledge straight up to Tier 4 (y=268)!
+      { id: 'l2_fan1', x: 1166, y: 268, w: 68, h: 212, force: 1960, maxLift: -290, color: '#fde047' },
     ],
     gems: [
       { id: 'l2_w1', x: 320, y: 652, type: 'water' },
       { id: 'l2_f1', x: 745, y: 652, type: 'fire' },
-      { id: 'l2_f2', x: 290, y: 512, type: 'fire' },
-      { id: 'l2_w2', x: 790, y: 512, type: 'water' },
-      { id: 'l2_f3', x: 880, y: 368, type: 'fire' },
+      { id: 'l2_f2', x: 290, y: 502, type: 'fire' },
+      { id: 'l2_w2', x: 790, y: 502, type: 'water' },
+      { id: 'l2_f3', x: 880, y: 364, type: 'fire' },
       { id: 'l2_w3', x: 100, y: 140, type: 'water' },
       { id: 'l2_f4', x: 190, y: 140, type: 'fire' },
       { id: 'l2_w4', x: 840, y: 224, type: 'water' },
     ],
     exits: {
-      fire: { x: 880, y: 158 },
-      water: { x: 990, y: 158 },
+      fire: { x: 880, y: 140 },
+      water: { x: 990, y: 140 },
     },
   };
 
@@ -348,7 +351,7 @@
       pool(350, 404, 120, 'lava'),
       pool(730, 404, 120, 'toxic'),
       pool(190, 252, 110, 'water'),
-      pool(980, 252, 110, 'lava'),
+      pool(1046, 252, 110, 'lava'),
     ],
     plates: [
       { id: 'l3_plateA', x: 258, y: 394, w: 58, h: 10, color: '#06b6d4' },
@@ -437,7 +440,7 @@
       { id: 'l3_w2', x: 800, y: 512, type: 'water' },
       { id: 'l3_f2', x: 410, y: 360, type: 'fire' },
       { id: 'l3_w3', x: 245, y: 208, type: 'water' },
-      { id: 'l3_f3', x: 1035, y: 208, type: 'fire' },
+      { id: 'l3_f3', x: 1101, y: 208, type: 'fire' },
       { id: 'l3_w4', x: 640, y: 196, type: 'water' },
       { id: 'l3_f4', x: 504, y: 498, type: 'fire' },
     ],
@@ -479,9 +482,9 @@
       { x: 450, y: 266, w: 380, h: 26, kind: 'stone' },
       { x: 946, y: 266, w: 310, h: 26, kind: 'stone' },
 
-      { x: 440, y: 154, w: 400, h: 28, kind: 'stone' },
-      { x: 310, y: 204, w: 96, h: 20, kind: 'stone' },
-      { x: 874, y: 204, w: 96, h: 20, kind: 'stone' },
+      { x: 440, y: 136, w: 400, h: 20, kind: 'stone' },
+      { x: 310, y: 198, w: 96, h: 18, kind: 'stone' },
+      { x: 874, y: 198, w: 96, h: 18, kind: 'stone' },
     ],
     pools: [
       pool(230, 696, 130, 'lava'),
@@ -585,8 +588,8 @@
       { id: 'l4_w4', x: 230, y: 218, type: 'water' },
     ],
     exits: {
-      fire: { x: 565, y: 154 },
-      water: { x: 715, y: 154 },
+      fire: { x: 565, y: 136 },
+      water: { x: 715, y: 136 },
     },
   };
 
@@ -635,8 +638,8 @@
       pool(260, 414, 110, 'water'),
       pool(910, 414, 110, 'lava'),
       pool(580, 414, 120, 'toxic'),
-      pool(170, 268, 110, 'lava'),
-      pool(1000, 268, 110, 'water'),
+      pool(96, 268, 110, 'lava'),
+      pool(1074, 268, 110, 'water'),
     ],
     plates: [
       { id: 'l5_plateL', x: 86, y: 258, w: 58, h: 10, color: '#10b981' },
@@ -739,8 +742,8 @@
       { id: 'l5_f2', x: 995, y: 652, type: 'fire' },
       { id: 'l5_w2', x: 315, y: 368, type: 'water' },
       { id: 'l5_f3', x: 965, y: 368, type: 'fire' },
-      { id: 'l5_f4', x: 225, y: 222, type: 'fire' },
-      { id: 'l5_w3', x: 1055, y: 222, type: 'water' },
+      { id: 'l5_f4', x: 151, y: 222, type: 'fire' },
+      { id: 'l5_w3', x: 1129, y: 222, type: 'water' },
       { id: 'l5_w4', x: 640, y: 248, type: 'water' },
       { id: 'l5_f5', x: 640, y: 500, type: 'fire' },
       { id: 'l5_w5', x: 470, y: 510, type: 'water' },

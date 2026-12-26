@@ -8,29 +8,29 @@
   'use strict';
 
   const FIXED_DT = 1 / 60;
-  const GRAVITY = 1580;
-  const JUMP_VEL = -636; // Apex ~128px (snappier classic feel!)
-  const MOVE_SPEED = 268;
-  const GROUND_ACCEL = 2650;
-  const GROUND_FRICTION = 2900;
+  const GRAVITY = 1540;
+  const JUMP_VEL = -555; // Apex ~100px — high enough for every step, low enough to never bonk corridors!
+  const MOVE_SPEED = 296;
+  const GROUND_ACCEL = 2900;
+  const GROUND_FRICTION = 3100;
   // Authentic Ice Temple feel: Fireboy slides quickly, Watergirl grips cleanly
-  const ICE_ACCEL_FIRE = 780;
-  const ICE_FRICTION_FIRE = 135;
-  const ICE_SPEED_FIRE = 315;
-  const ICE_ACCEL_WATER = 1650;
-  const ICE_FRICTION_WATER = 1400;
-  const ICE_SPEED_WATER = 228;
+  const ICE_ACCEL_FIRE = 860;
+  const ICE_FRICTION_FIRE = 145;
+  const ICE_SPEED_FIRE = 340;
+  const ICE_ACCEL_WATER = 1750;
+  const ICE_FRICTION_WATER = 1500;
+  const ICE_SPEED_WATER = 276;
 
-  const AIR_ACCEL = 1850;
-  const AIR_DRAG = 320;
+  const AIR_ACCEL = 2150;
+  const AIR_DRAG = 260;
   const MAX_FALL = 780;
-  const COYOTE_TIME = 0.11;
-  const JUMP_BUFFER = 0.13;
+  const COYOTE_TIME = 0.125;
+  const JUMP_BUFFER = 0.145;
 
-  const PLAYER_W = 28;
-  const PLAYER_H = 46;
-  const EXIT_W = 56;
-  const EXIT_H = 74;
+  const PLAYER_W = 24;
+  const PLAYER_H = 38;
+  const EXIT_W = 54;
+  const EXIT_H = 70;
   const GEM_RADIUS = 16;
 
   function aabbOverlap(a, b) {
@@ -607,6 +607,8 @@
     player.onIce = false;
     player.ridingId = null;
 
+    // Ceiling head-bump forgiveness: don't slam velocity immediately to full downward drag;
+    // keep smooth glide so low-ceiling jumps still carry cleanly across pools!
     for (let i = 0; i < allColliders.length; i++) {
       const c = allColliders[i];
       if (aabbOverlap(player, c)) {
@@ -660,12 +662,13 @@
     player.x = Math.max(0, Math.min(W - player.w, player.x));
     player.y = Math.max(0, Math.min(H - player.h, player.y));
 
-    // Check elemental pools
+    // Check elemental pools (forgiving inner hitbox so dry metal rims NEVER kill!)
     player.inPool = null;
-    const footBox = { x: player.x + 4, y: player.y + player.h - 10, w: player.w - 8, h: 12 };
+    const footBox = { x: player.x + 6, y: player.y + player.h - 7, w: player.w - 12, h: 8 };
     for (let i = 0; i < levelDef.pools.length; i++) {
       const pl = levelDef.pools[i];
-      if (aabbOverlap(footBox, pl)) {
+      const liquidBox = { x: pl.x + 8, y: pl.y + 3, w: Math.max(8, pl.w - 16), h: Math.max(6, pl.h - 2) };
+      if (aabbOverlap(footBox, liquidBox)) {
         if (pl.type === 'toxic') {
           killPlayer(player, state, 'toxic', events);
           return;

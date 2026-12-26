@@ -1063,9 +1063,9 @@
     ctx.arc(cx, footY - 24, 38, 0, Math.PI * 2);
     ctx.fill();
 
-    // Transform around feet for squash & stretch + facing flip
+    // Transform around feet for squash & stretch + facing flip (scaled proportionally to 38px hitbox!)
     ctx.translate(cx, footY);
-    ctx.scale(p.squashX * p.facing, p.squashY);
+    ctx.scale(p.squashX * p.facing * 0.86, p.squashY * 0.84);
 
     // Subtle idle bob / run bounce
     let bob = 0;
@@ -1229,7 +1229,7 @@
       ctx.textAlign = 'center';
       ctx.fillStyle = isYou ? 'rgba(15, 23, 42, 0.9)' : 'rgba(15, 23, 42, 0.68)';
       const tw = ctx.measureText(label).width + 12;
-      roundedRectPath(ctx, cx - tw / 2, footY - 76, tw, 17, 6);
+      roundedRectPath(ctx, cx - tw / 2, footY - 68, tw, 17, 6);
       ctx.fill();
       if (isYou) {
         ctx.strokeStyle = isFire ? '#fb923c' : '#38bdf8';
@@ -1237,7 +1237,7 @@
         ctx.stroke();
       }
       ctx.fillStyle = isFire ? '#fdba74' : '#7dd3fc';
-      ctx.fillText(label, cx, footY - 64);
+      ctx.fillText(label, cx, footY - 56);
       ctx.restore();
     }
   }
