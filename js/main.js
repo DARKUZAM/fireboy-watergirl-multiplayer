@@ -401,7 +401,7 @@
     },
   };
 
-  // Global hotkeys (Esc to pause/resume, R to restart quickly)
+  // Global hotkeys (Esc to pause/resume, R to restart, Space/Enter on Win/Loss!)
   window.addEventListener('keydown', (e) => {
     if (e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
     if (e.code === 'Escape') {
@@ -412,6 +412,18 @@
     } else if (e.code === 'KeyR' && (phase === 'playing' || phase === 'lost')) {
       e.preventDefault();
       restartLevel();
+    } else if ((e.code === 'Space' || e.code === 'Enter') && phase === 'lost' && mode !== 'client') {
+      e.preventDefault();
+      restartLevel();
+    } else if ((e.code === 'Space' || e.code === 'Enter') && phase === 'won' && mode !== 'client') {
+      e.preventDefault();
+      if (currentLevelIdx < Levels.count - 1) {
+        loadLevel(currentLevelIdx + 1, mode === 'host');
+        phase = 'playing';
+        UI.showScreen(null);
+      } else {
+        leaveToMenu();
+      }
     }
   });
 
@@ -545,6 +557,9 @@
 
     // Visual effects & background animation always run smoothly (even behind Main Menu!)
     Renderer.updateEffects(rawDt, currentLevelDef);
+    if (phase === 'playing') {
+      Renderer.emitTrailForState(gameState, currentLevelDef);
+    }
 
     // Draw scene
     const labels =

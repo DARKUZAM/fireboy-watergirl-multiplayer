@@ -1,5 +1,6 @@
 /* ============================================================================
- * input.js — Customizable keyboard input with strict multiplayer role isolation
+ * input.js — Responsive controls with WASD + Arrows + Space in Multiplayer,
+ * customizable keybinds, and strict multiplayer role isolation.
  * ============================================================================ */
 (function (global) {
   'use strict';
@@ -59,39 +60,61 @@
     global.addEventListener('blur', onBlur);
   }
 
-  function getRoleInput(role) {
+  function getSoloRoleInput(role) {
     const controls = global.FBWG.Storage.getControls();
     const map = controls[role];
     const t = touchState[role];
     if (!map) return { left: false, right: false, jump: false };
+
+    // Extra convenience secondary jump keys in solo mode without causing conflicts
+    const extraJump = role === 'water' ? pressed.has('Space') : pressed.has('ShiftLeft');
+
     return {
       left: pressed.has(map.left) || t.left,
       right: pressed.has(map.right) || t.right,
-      jump: pressed.has(map.jump) || t.jump,
+      jump: pressed.has(map.jump) || extraJump || t.jump,
+    };
+  }
+
+  // In Multiplayer, EACH player is on their own keyboard & controls ONLY their own hero!
+  // So EVERY player can use WASD, Arrow Keys, AND Spacebar seamlessly!
+  function getUniversalOnlineInput(role) {
+    const controls = global.FBWG.Storage.getControls();
+    const map = controls[role] || {};
+    const t = touchState[role];
+    return {
+      left: pressed.has('KeyA') || pressed.has('ArrowLeft') || (map.left && pressed.has(map.left)) || t.left,
+      right: pressed.has('KeyD') || pressed.has('ArrowRight') || (map.right && pressed.has(map.right)) || t.right,
+      jump:
+        pressed.has('Space') ||
+        pressed.has('KeyW') ||
+        pressed.has('ArrowUp') ||
+        (map.jump && pressed.has(map.jump)) ||
+        t.jump,
     };
   }
 
   // Strictly enforces role isolation:
-  // - In 'solo': local player controls both Fireboy (WASD) & Watergirl (Arrows)
-  // - In 'host': local player controls Fireboy ONLY (accepts either Fireboy keys OR Arrow keys if solo-friendly? No, prompt says "Players cannot accidentally control each other's characters", so strictly Fireboy bindings!)
-  // - In 'client': local player controls Watergirl ONLY (strictly Watergirl bindings!)
+  // - 'solo':   Fireboy = A/D/W (+L-Shift), Watergirl = Arrows (+Space)
+  // - 'host':   Fireboy ONLY (using WASD, Arrows, OR Space!)
+  // - 'client': Watergirl ONLY (using WASD, Arrows, OR Space!)
   function getLocalInputs(mode) {
     if (mode === 'solo') {
       return {
-        fire: getRoleInput('fire'),
-        water: getRoleInput('water'),
+        fire: getSoloRoleInput('fire'),
+        water: getSoloRoleInput('water'),
       };
     }
     if (mode === 'host') {
       return {
-        fire: getRoleInput('fire'),
+        fire: getUniversalOnlineInput('fire'),
         water: { left: false, right: false, jump: false },
       };
     }
     if (mode === 'client') {
       return {
         fire: { left: false, right: false, jump: false },
-        water: getRoleInput('water'),
+        water: getUniversalOnlineInput('water'),
       };
     }
     return {
@@ -118,14 +141,18 @@
     pressed.clear();
   }
 
+  function isJumpPressed() {
+    return pressed.has('Space') || pressed.has('Enter');
+  }
+
   global.FBWG = global.FBWG || {};
   global.FBWG.Input = {
     init,
-    getRoleInput,
     getLocalInputs,
     setTouch,
     startRebind,
     cancelRebind,
     clear,
+    isJumpPressed,
   };
 })(window);

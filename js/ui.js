@@ -58,6 +58,9 @@
 
   function setHudVisible(visible) {
     $('hud').classList.toggle('hidden', !visible);
+    if ($('controlsHintBar')) {
+      $('controlsHintBar').classList.toggle('hidden', !visible);
+    }
   }
 
   function formatTime(sec) {
@@ -92,9 +95,17 @@
 
       roleTag.className = 'hud-pill role-tag ' + (mode === 'host' ? 'fire' : 'water');
       roleTag.textContent = mode === 'host' ? 'You: Fireboy' : 'You: Watergirl';
+      if ($('controlsHintBar')) {
+        $('controlsHintBar').innerHTML =
+          '<strong>Move:</strong> A/D or ←/→ &nbsp;•&nbsp; <strong>Jump:</strong> W / ↑ / <strong>Space</strong> &nbsp;•&nbsp; <strong>R:</strong> Restart';
+      }
     } else {
       netBadge.classList.add('hidden');
       roleTag.classList.add('hidden');
+      if ($('controlsHintBar')) {
+        $('controlsHintBar').innerHTML =
+          '<strong class="fire-text">Fireboy:</strong> A/D + W &nbsp;•&nbsp; <strong class="water-text">Watergirl:</strong> ←/→ + ↑ / <strong>Space</strong> &nbsp;•&nbsp; <strong>R:</strong> Restart';
+      }
     }
   }
 
@@ -231,9 +242,10 @@
     const c = global.FBWG.Storage.getControls();
     const fmt = global.FBWG.Storage.formatKeyCode;
     $('helpControlsList').innerHTML = `
-      <li><strong class="fire-text">Fireboy:</strong> ${fmt(c.fire.left)} / ${fmt(c.fire.right)} move, ${fmt(c.fire.jump)} jump.</li>
-      <li><strong class="water-text">Watergirl:</strong> ${fmt(c.water.left)} / ${fmt(c.water.right)} move, ${fmt(c.water.jump)} jump.</li>
-      <li><strong>Pause:</strong> Esc &nbsp; &bull; &nbsp; <strong>Restart:</strong> R (Solo / Host)</li>
+      <li><strong>Multiplayer (Both Players):</strong> Move with <strong>A/D</strong> or <strong>←/→</strong>, Jump with <strong>W</strong>, <strong>↑</strong>, or <strong>Space</strong>!</li>
+      <li><strong class="fire-text">Solo Fireboy:</strong> ${fmt(c.fire.left)} / ${fmt(c.fire.right)} move, ${fmt(c.fire.jump)} / L-Shift jump.</li>
+      <li><strong class="water-text">Solo Watergirl:</strong> ${fmt(c.water.left)} / ${fmt(c.water.right)} move, ${fmt(c.water.jump)} / <strong>Space</strong> jump.</li>
+      <li><strong>Pause:</strong> Esc &nbsp; &bull; &nbsp; <strong>Restart / Retry:</strong> R or Space</li>
     `;
   }
 

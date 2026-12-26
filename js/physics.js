@@ -1,23 +1,31 @@
 /* ============================================================================
  * physics.js — Authoritative simulation & puzzle state machine
- * Shared cleanly by Solo mode and Multiplayer Host (never trusts remote pos!)
+ * Features: snappy platforming, coyote time, jump buffer, character-specific
+ * ice physics (Fireboy slides fast, Watergirl grips tightly!), pushable stone
+ * boxes that hold pressure plates, and upward air fans/wind currents!
  * ============================================================================ */
 (function (global) {
   'use strict';
 
   const FIXED_DT = 1 / 60;
-  const GRAVITY = 1520;
-  const JUMP_VEL = -620;
-  const MOVE_SPEED = 252;
-  const GROUND_ACCEL = 2300;
-  const GROUND_FRICTION = 2500;
-  const ICE_ACCEL = 740;
-  const ICE_FRICTION = 150;
-  const AIR_ACCEL = 1550;
-  const AIR_DRAG = 340;
+  const GRAVITY = 1580;
+  const JUMP_VEL = -636; // Apex ~128px (snappier classic feel!)
+  const MOVE_SPEED = 268;
+  const GROUND_ACCEL = 2650;
+  const GROUND_FRICTION = 2900;
+  // Authentic Ice Temple feel: Fireboy slides quickly, Watergirl grips cleanly
+  const ICE_ACCEL_FIRE = 780;
+  const ICE_FRICTION_FIRE = 135;
+  const ICE_SPEED_FIRE = 315;
+  const ICE_ACCEL_WATER = 1650;
+  const ICE_FRICTION_WATER = 1400;
+  const ICE_SPEED_WATER = 228;
+
+  const AIR_ACCEL = 1850;
+  const AIR_DRAG = 320;
   const MAX_FALL = 780;
-  const COYOTE_TIME = 0.105;
-  const JUMP_BUFFER = 0.115;
+  const COYOTE_TIME = 0.11;
+  const JUMP_BUFFER = 0.13;
 
   const PLAYER_W = 28;
   const PLAYER_H = 46;
@@ -52,6 +60,7 @@
       facing: role === 'fire' ? 1 : -1,
       onGround: false,
       onIce: false,
+      inFan: false,
       coyoteTimer: 0,
       jumpBufferTimer: 0,
       prevJumpHeld: false,
@@ -67,7 +76,7 @@
   }
 
   function createState(levelDef) {
-    const plates = levelDef.plates.map((p) => ({
+    const plates = (levelDef.plates || []).map((p) => ({
       id: p.id,
       x: p.x,
       y: p.y,
@@ -75,21 +84,21 @@
       h: p.h,
       color: p.color,
       pressed: false,
-      depress: 0, // 0..1 visual animation
+      depress: 0,
     }));
 
-    const levers = levelDef.levers.map((l) => ({
+    const levers = (levelDef.levers || []).map((l) => ({
       id: l.id,
       x: l.x,
       y: l.y,
       color: l.color,
       state: Boolean(l.state),
-      angle: l.state ? 1 : -1, // visual lever arm interpolation
+      angle: l.state ? 1 : -1,
       cooldownFire: 0,
       cooldownWater: 0,
     }));
 
-    const doors = levelDef.doors.map((d) => ({
+    const doors = (levelDef.doors || []).map((d) => ({
       id: d.id,
       baseX: d.x,
       baseY: d.y,
@@ -101,14 +110,14 @@
       openOffset: d.openOffset || { x: 0, y: -d.h + 4 },
       activators: d.activators || [],
       require: d.require || 'any',
-      speed: d.speed || 185,
+      speed: d.speed || 195,
       open: false,
       progress: 0,
       dx: 0,
       dy: 0,
     }));
 
-    const elevators = levelDef.elevators.map((e) => ({
+    const elevators = (levelDef.elevators || []).map((e) => ({
       id: e.id,
       baseX: e.x,
       baseY: e.y,
@@ -118,7 +127,7 @@
       h: e.h,
       targetX: e.targetX,
       targetY: e.targetY,
-      speed: e.speed || 120,
+      speed: e.speed || 125,
       color: e.color || '#10b981',
       activators: e.activators || [],
       require: e.require || 'any',
@@ -128,7 +137,7 @@
       dy: 0,
     }));
 
-    const movingPlatforms = levelDef.movingPlatforms.map((m) => ({
+    const movingPlatforms = (levelDef.movingPlatforms || []).map((m) => ({
       id: m.id,
       baseX: m.x,
       baseY: m.y,
@@ -138,16 +147,43 @@
       h: m.h,
       targetX: m.targetX,
       targetY: m.targetY,
-      speed: m.speed || 90,
+      speed: m.speed || 92,
       waitTime: m.waitTime !== undefined ? m.waitTime : 0.35,
       color: m.color || '#94a3b8',
-      dir: 1, // 1 -> toward target, -1 -> toward base
-      waitTimer: m.phase ? 0 : 0,
+      dir: 1,
+      waitTimer: 0,
       dx: 0,
       dy: 0,
     }));
 
-    const gems = levelDef.gems.map((g) => ({
+    const boxes = (levelDef.boxes || []).map((b) => ({
+      id: b.id,
+      x: b.x,
+      y: b.y,
+      w: b.w || 36,
+      h: b.h || 36,
+      vx: 0,
+      vy: 0,
+      onGround: false,
+      dx: 0,
+      dy: 0,
+    }));
+
+    const fans = (levelDef.fans || []).map((f) => ({
+      id: f.id,
+      x: f.x,
+      y: f.y, // top-left of wind column
+      w: f.w,
+      h: f.h,
+      force: f.force || 1950,
+      maxLift: f.maxLift || -290,
+      color: f.color || '#94a3b8',
+      activators: f.activators || null, // null = always on!
+      require: f.require || 'any',
+      active: !f.activators || f.activators.length === 0,
+    }));
+
+    const gems = (levelDef.gems || []).map((g) => ({
       id: g.id,
       x: g.x,
       y: g.y,
@@ -173,6 +209,8 @@
       doors,
       elevators,
       movingPlatforms,
+      boxes,
+      fans,
       gems,
       fireGems: 0,
       fireTotal,
@@ -199,29 +237,28 @@
     return activators.some((id) => isActivatorOn(state, id));
   }
 
-  function gatherColliders(state, levelDef) {
+  function gatherStaticColliders(state, levelDef) {
     const list = [];
     for (let i = 0; i < levelDef.solids.length; i++) {
       const s = levelDef.solids[i];
-      list.push({ id: null, x: s.x, y: s.y, w: s.w, h: s.h, ice: s.kind === 'ice', dx: 0, dy: 0 });
+      list.push({ id: null, x: s.x, y: s.y, w: s.w, h: s.h, ice: s.kind === 'ice', dx: 0, dy: 0, isBox: false });
     }
     for (let i = 0; i < state.doors.length; i++) {
       const d = state.doors[i];
-      list.push({ id: d.id, x: d.x, y: d.y, w: d.w, h: d.h, ice: false, dx: d.dx, dy: d.dy });
+      list.push({ id: d.id, x: d.x, y: d.y, w: d.w, h: d.h, ice: false, dx: d.dx, dy: d.dy, isBox: false });
     }
     for (let i = 0; i < state.elevators.length; i++) {
       const e = state.elevators[i];
-      list.push({ id: e.id, x: e.x, y: e.y, w: e.w, h: e.h, ice: false, dx: e.dx, dy: e.dy });
+      list.push({ id: e.id, x: e.x, y: e.y, w: e.w, h: e.h, ice: false, dx: e.dx, dy: e.dy, isBox: false });
     }
     for (let i = 0; i < state.movingPlatforms.length; i++) {
       const m = state.movingPlatforms[i];
-      list.push({ id: m.id, x: m.x, y: m.y, w: m.w, h: m.h, ice: false, dx: m.dx, dy: m.dy });
+      list.push({ id: m.id, x: m.x, y: m.y, w: m.w, h: m.h, ice: false, dx: m.dx, dy: m.dy, isBox: false });
     }
     return list;
   }
 
-  function stepPlatforms(state, dt, events) {
-    // 1. Update continuously moving platforms
+  function stepPlatformsAndFans(state, dt, events) {
     for (let i = 0; i < state.movingPlatforms.length; i++) {
       const m = state.movingPlatforms[i];
       const prevX = m.x;
@@ -250,7 +287,6 @@
       m.dy = m.y - prevY;
     }
 
-    // 2. Update switch-controlled elevators
     for (let i = 0; i < state.elevators.length; i++) {
       const e = state.elevators[i];
       const prevX = e.x;
@@ -279,7 +315,6 @@
       e.dy = e.y - prevY;
     }
 
-    // 3. Update switch-controlled doors
     for (let i = 0; i < state.doors.length; i++) {
       const d = state.doors[i];
       const prevX = d.x;
@@ -298,15 +333,15 @@
       const dist = Math.hypot(vx, vy);
       const step = d.speed * dt;
 
-      // Safety: if a door is closing downward onto a player, pause it!
       let blocked = false;
       if (!shouldOpen && vy > 0) {
         const testRect = { x: d.x, y: d.y + Math.min(step, vy), w: d.w, h: d.h };
         ['fire', 'water'].forEach((role) => {
           const p = state.players[role];
-          if (p.alive && aabbOverlap(testRect, p)) {
-            blocked = true;
-          }
+          if (p.alive && aabbOverlap(testRect, p)) blocked = true;
+        });
+        state.boxes.forEach((b) => {
+          if (aabbOverlap(testRect, b)) blocked = true;
         });
       }
 
@@ -325,23 +360,88 @@
       d.dx = d.x - prevX;
       d.dy = d.y - prevY;
     }
+
+    for (let i = 0; i < state.fans.length; i++) {
+      const f = state.fans[i];
+      f.active = !f.activators || f.activators.length === 0
+        ? true
+        : checkActivators(state, f.activators, f.require);
+    }
+  }
+
+  function stepBoxes(state, staticColliders, dt) {
+    for (let i = 0; i < state.boxes.length; i++) {
+      const b = state.boxes[i];
+      const prevX = b.x;
+      const prevY = b.y;
+
+      // Apply upward fans to boxes too!
+      let lifted = false;
+      for (let j = 0; j < state.fans.length; j++) {
+        const f = state.fans[j];
+        if (f.active && aabbOverlap(b, f)) {
+          b.vy = Math.max(f.maxLift * 0.72, b.vy - f.force * 0.85 * dt);
+          lifted = true;
+        }
+      }
+      if (!lifted) {
+        b.vy = Math.min(MAX_FALL, b.vy + GRAVITY * dt);
+      }
+
+      b.vx = moveTowards(b.vx, 0, 1600 * dt);
+
+      // Horizontal move & collide
+      b.x += b.vx * dt;
+      for (let j = 0; j < staticColliders.length; j++) {
+        const c = staticColliders[j];
+        if (aabbOverlap(b, c)) {
+          if (b.vx > 0) b.x = c.x - b.w;
+          else if (b.vx < 0) b.x = c.x + c.w;
+          b.vx = 0;
+        }
+      }
+
+      // Vertical move & collide
+      b.y += b.vy * dt;
+      b.onGround = false;
+      for (let j = 0; j < staticColliders.length; j++) {
+        const c = staticColliders[j];
+        if (aabbOverlap(b, c)) {
+          if (b.vy > 0) {
+            b.y = c.y - b.h;
+            b.vy = 0;
+            b.onGround = true;
+            if (c.dx) b.x += c.dx;
+          } else if (b.vy < 0) {
+            b.y = c.y + c.h;
+            b.vy = 0;
+          }
+        }
+      }
+
+      const W = global.FBWG.Levels.WORLD_W;
+      const H = global.FBWG.Levels.WORLD_H;
+      b.x = Math.max(24, Math.min(W - 24 - b.w, b.x));
+      b.y = Math.max(24, Math.min(H - 24 - b.h, b.y));
+      b.dx = b.x - prevX;
+      b.dy = b.y - prevY;
+    }
   }
 
   function applyRiding(player, state) {
     if (!player.onGround || !player.ridingId) return;
     let carrier = null;
     for (let i = 0; i < state.elevators.length; i++) {
-      if (state.elevators[i].id === player.ridingId) {
-        carrier = state.elevators[i];
-        break;
-      }
+      if (state.elevators[i].id === player.ridingId) { carrier = state.elevators[i]; break; }
     }
     if (!carrier) {
       for (let i = 0; i < state.movingPlatforms.length; i++) {
-        if (state.movingPlatforms[i].id === player.ridingId) {
-          carrier = state.movingPlatforms[i];
-          break;
-        }
+        if (state.movingPlatforms[i].id === player.ridingId) { carrier = state.movingPlatforms[i]; break; }
+      }
+    }
+    if (!carrier) {
+      for (let i = 0; i < state.boxes.length; i++) {
+        if (state.boxes[i].id === player.ridingId) { carrier = state.boxes[i]; break; }
       }
     }
     if (carrier) {
@@ -350,7 +450,19 @@
     }
   }
 
-  function stepPlayer(player, input, state, levelDef, colliders, dt, events) {
+  function tryPushBox(box, pushDeltaX, staticColliders) {
+    const nextX = box.x + pushDeltaX;
+    const test = { x: nextX, y: box.y + 1, w: box.w, h: box.h - 2 };
+    for (let i = 0; i < staticColliders.length; i++) {
+      if (aabbOverlap(test, staticColliders[i])) {
+        return false;
+      }
+    }
+    box.x = nextX;
+    return true;
+  }
+
+  function stepPlayer(player, input, state, levelDef, staticColliders, dt, events) {
     if (!player.alive) {
       player.anim = 'dead';
       player.animTime += dt;
@@ -363,14 +475,11 @@
     const jumpJustPressed = jumpHeld && !player.prevJumpHeld;
     player.prevJumpHeld = jumpHeld;
 
-    // Carry player smoothly with moving platform / elevator they stand on
     applyRiding(player, state);
 
-    // Squash & stretch decay
-    player.squashX = moveTowards(player.squashX, 1, 5.2 * dt);
-    player.squashY = moveTowards(player.squashY, 1, 5.2 * dt);
+    player.squashX = moveTowards(player.squashX, 1, 5.5 * dt);
+    player.squashY = moveTowards(player.squashY, 1, 5.5 * dt);
 
-    // Jump buffer & coyote time
     if (jumpJustPressed) {
       player.jumpBufferTimer = JUMP_BUFFER;
     } else {
@@ -383,44 +492,98 @@
       player.coyoteTimer = Math.max(0, player.coyoteTimer - dt);
     }
 
-    // Horizontal acceleration & friction (ice feels wonderfully slippery!)
+    // Horizontal acceleration & speed (authentic character-specific ice physics!)
     const moveDir = (right ? 1 : 0) - (left ? 1 : 0);
+    let maxSpd = MOVE_SPEED;
+    let accel = AIR_ACCEL;
+    let fric = AIR_DRAG;
+
+    if (player.onGround) {
+      if (player.onIce) {
+        if (player.role === 'fire') {
+          maxSpd = ICE_SPEED_FIRE;
+          accel = ICE_ACCEL_FIRE;
+          fric = ICE_FRICTION_FIRE;
+        } else {
+          maxSpd = ICE_SPEED_WATER;
+          accel = ICE_ACCEL_WATER;
+          fric = ICE_FRICTION_WATER;
+        }
+      } else {
+        accel = GROUND_ACCEL;
+        fric = GROUND_FRICTION;
+      }
+    }
+
     if (moveDir !== 0) {
       player.facing = moveDir;
-      const accel = player.onGround ? (player.onIce ? ICE_ACCEL : GROUND_ACCEL) : AIR_ACCEL;
-      player.vx = moveTowards(player.vx, moveDir * MOVE_SPEED, accel * dt);
+      // Snappy turn-around bonus on normal ground
+      const reversing = player.onGround && !player.onIce && player.vx * moveDir < 0;
+      player.vx = moveTowards(player.vx, moveDir * maxSpd, accel * (reversing ? 1.8 : 1) * dt);
     } else {
-      const fric = player.onGround ? (player.onIce ? ICE_FRICTION : GROUND_FRICTION) : AIR_DRAG;
       player.vx = moveTowards(player.vx, 0, fric * dt);
     }
 
-    // Execute jump if buffered and within coyote window
+    // Execute jump
     if (player.jumpBufferTimer > 0 && player.coyoteTimer > 0) {
       player.vy = JUMP_VEL;
       player.onGround = false;
       player.ridingId = null;
       player.coyoteTimer = 0;
       player.jumpBufferTimer = 0;
-      player.squashX = 0.78;
-      player.squashY = 1.24;
+      player.squashX = 0.76;
+      player.squashY = 1.26;
       if (events) {
         events.push({ type: 'jump', role: player.role, x: player.x + player.w / 2, y: player.y + player.h });
       }
     }
 
     // Variable jump height (short hop when releasing early)
-    if (!jumpHeld && player.vy < -220) {
-      player.vy += GRAVITY * 0.85 * dt;
+    if (!jumpHeld && player.vy < -230 && !player.inFan) {
+      player.vy += GRAVITY * 0.9 * dt;
     }
 
-    // Gravity
-    player.vy = Math.min(MAX_FALL, player.vy + GRAVITY * dt);
+    // Check upward wind fans!
+    player.inFan = false;
+    for (let i = 0; i < state.fans.length; i++) {
+      const f = state.fans[i];
+      if (f.active && aabbOverlap(player, f)) {
+        player.vy = Math.max(f.maxLift, player.vy - f.force * dt);
+        player.inFan = true;
+        player.onGround = false;
+      }
+    }
 
-    // Move & resolve X
+    // Apply gravity (slightly gentler inside active fan)
+    if (!player.inFan) {
+      player.vy = Math.min(MAX_FALL, player.vy + GRAVITY * dt);
+    } else {
+      player.vy = Math.min(180, player.vy + GRAVITY * 0.25 * dt);
+    }
+
+    // Build full collider list including pushable boxes
+    const allColliders = staticColliders.concat(
+      state.boxes.map((b) => ({ id: b.id, x: b.x, y: b.y, w: b.w, h: b.h, ice: false, dx: b.dx, dy: b.dy, isBox: true, ref: b }))
+    );
+
+    // Move & resolve X (pushing stone boxes smoothly!)
     player.x += player.vx * dt;
-    for (let i = 0; i < colliders.length; i++) {
-      const c = colliders[i];
+    for (let i = 0; i < allColliders.length; i++) {
+      const c = allColliders[i];
       if (aabbOverlap(player, c)) {
+        if (c.isBox && Math.abs(player.vx) > 5) {
+          const pushAmt = player.vx > 0
+            ? (player.x + player.w) - c.x
+            : player.x - (c.x + c.w);
+          const cappedPush = Math.sign(pushAmt) * Math.min(Math.abs(pushAmt), 140 * dt);
+          if (tryPushBox(c.ref, cappedPush, staticColliders)) {
+            c.x = c.ref.x;
+            if (player.vx > 0) player.x = c.x - player.w;
+            else player.x = c.x + c.w;
+            player.vx *= 0.65; // weighty crate resistance!
+            continue;
+          }
+        }
         if (player.vx > 0) {
           player.x = c.x - player.w;
           player.vx = 0;
@@ -428,7 +591,6 @@
           player.x = c.x + c.w;
           player.vx = 0;
         } else {
-          // Being pushed gently sideways by a moving platform or door
           const overlapL = (player.x + player.w) - c.x;
           const overlapR = (c.x + c.w) - player.x;
           if (overlapL < overlapR) player.x = c.x - player.w;
@@ -445,8 +607,8 @@
     player.onIce = false;
     player.ridingId = null;
 
-    for (let i = 0; i < colliders.length; i++) {
-      const c = colliders[i];
+    for (let i = 0; i < allColliders.length; i++) {
+      const c = allColliders[i];
       if (aabbOverlap(player, c)) {
         if (player.vy > 0) {
           player.y = c.y - player.h;
@@ -458,7 +620,6 @@
           player.y = c.y + c.h;
           player.vy = 0;
         } else {
-          // Gently keep player resting on top of rising platform
           const distTop = Math.abs((player.y + player.h) - c.y);
           if (distTop < 18) {
             player.y = c.y - player.h;
@@ -470,11 +631,11 @@
       }
     }
 
-    // Also allow riding downward platforms smoothly without losing ground contact
+    // Stick to downward-moving platforms cleanly
     if (!player.onGround && prevVy >= 0) {
       const probe = { x: player.x + 2, y: player.y + player.h, w: player.w - 4, h: 6 };
-      for (let i = 0; i < colliders.length; i++) {
-        const c = colliders[i];
+      for (let i = 0; i < allColliders.length; i++) {
+        const c = allColliders[i];
         if (c.dy > 0 && aabbOverlap(probe, c)) {
           player.y = c.y - player.h;
           player.vy = 0;
@@ -494,7 +655,6 @@
       }
     }
 
-    // Clamp to world boundaries safely
     const W = global.FBWG.Levels.WORLD_W;
     const H = global.FBWG.Levels.WORLD_H;
     player.x = Math.max(0, Math.min(W - player.w, player.x));
@@ -527,10 +687,8 @@
     const pCy = player.y + player.h / 2;
     for (let i = 0; i < state.gems.length; i++) {
       const g = state.gems[i];
-      if (g.collected) continue;
-      if (g.type !== player.role) continue;
-      const dist = Math.hypot(pCx - g.x, pCy - g.y);
-      if (dist <= GEM_RADIUS + 18) {
+      if (g.collected || g.type !== player.role) continue;
+      if (Math.hypot(pCx - g.x, pCy - g.y) <= GEM_RADIUS + 18) {
         g.collected = true;
         if (g.type === 'fire') state.fireGems++;
         else state.waterGems++;
@@ -540,7 +698,7 @@
       }
     }
 
-    // Interact with levers (walk through lever to flip with short cooldown)
+    // Toggle levers
     for (let i = 0; i < state.levers.length; i++) {
       const lv = state.levers[i];
       const cdKey = player.role === 'fire' ? 'cooldownFire' : 'cooldownWater';
@@ -555,7 +713,7 @@
       }
     }
 
-    // Check exit door overlap
+    // Check exit door
     const exitPos = levelDef.exits[player.role];
     const exitRect = {
       x: exitPos.x - EXIT_W * 0.4,
@@ -569,7 +727,6 @@
       events.push({ type: 'exit', role: player.role, x: exitPos.x, y: exitPos.y - EXIT_H / 2 });
     }
 
-    // Update animation state
     player.animTime += dt;
     if (player.atExit && Math.abs(player.vx) < 20) {
       player.anim = 'win';
@@ -606,7 +763,6 @@
   }
 
   function stepPlatesAndLevers(state, dt, events) {
-    // Decrement lever cooldowns & animate lever arm
     for (let i = 0; i < state.levers.length; i++) {
       const lv = state.levers[i];
       lv.cooldownFire = Math.max(0, lv.cooldownFire - dt);
@@ -615,14 +771,14 @@
       lv.angle = moveTowards(lv.angle, targetAngle, 9.5 * dt);
     }
 
-    // Check pressure plates
     for (let i = 0; i < state.plates.length; i++) {
       const pl = state.plates[i];
       const wasPressed = pl.pressed;
       const sensor = { x: pl.x - 2, y: pl.y - 10, w: pl.w + 4, h: pl.h + 12 };
       const fireOn = state.players.fire.alive && aabbOverlap(state.players.fire, sensor);
       const waterOn = state.players.water.alive && aabbOverlap(state.players.water, sensor);
-      pl.pressed = fireOn || waterOn;
+      const boxOn = state.boxes.some((b) => aabbOverlap(b, sensor));
+      pl.pressed = fireOn || waterOn || boxOn;
       if (pl.pressed !== wasPressed && events) {
         events.push({ type: 'plate', pressed: pl.pressed, x: pl.x + pl.w / 2, y: pl.y, color: pl.color });
       }
@@ -633,7 +789,6 @@
   function step(state, levelDef, inputs, dt) {
     const events = [];
     if (state.status !== 'playing') {
-      // Keep visual timers ticking gently for win/death animations
       state.players.fire.animTime += dt;
       state.players.water.animTime += dt;
       return events;
@@ -642,21 +797,16 @@
     state.tick++;
     state.elapsed += dt;
 
-    // 1. Update plates & levers first so doors/elevators respond instantaneously
     stepPlatesAndLevers(state, dt, events);
-    // 2. Move platforms, elevators, doors
-    stepPlatforms(state, dt, events);
-    // 3. Gather fresh colliders with updated deltas
-    const colliders = gatherColliders(state, levelDef);
-    // 4. Step Fireboy & Watergirl independently
-    stepPlayer(state.players.fire, inputs.fire, state, levelDef, colliders, dt, events);
+    stepPlatformsAndFans(state, dt, events);
+    const staticColliders = gatherStaticColliders(state, levelDef);
+    stepBoxes(state, staticColliders, dt);
+    stepPlayer(state.players.fire, inputs.fire, state, levelDef, staticColliders, dt, events);
     if (state.status === 'playing') {
-      stepPlayer(state.players.water, inputs.water, state, levelDef, colliders, dt, events);
+      stepPlayer(state.players.water, inputs.water, state, levelDef, staticColliders, dt, events);
     }
-    // 5. Re-evaluate pressure plates immediately after player movement
     stepPlatesAndLevers(state, 0, null);
 
-    // 6. Check win condition — BOTH alive and standing at their own exits!
     if (
       state.status === 'playing' &&
       state.players.fire.alive &&
@@ -673,7 +823,6 @@
     return events;
   }
 
-  // Build compact authoritative snapshot for multiplayer network transmission
   function serializeSnapshot(state) {
     const round1 = (n) => Math.round(n * 10) / 10;
     const round2 = (n) => Math.round(n * 100) / 100;
@@ -709,11 +858,12 @@
       dr: state.doors.map((d) => [round1(d.x), round1(d.y), d.open ? 1 : 0]),
       ev: state.elevators.map((e) => [round1(e.x), round1(e.y), e.active ? 1 : 0]),
       mp: state.movingPlatforms.map((m) => [round1(m.x), round1(m.y)]),
+      bx: state.boxes.map((b) => [round1(b.x), round1(b.y)]),
+      fn: state.fans.map((f) => (f.active ? 1 : 0)),
       gm: state.gems.map((g) => (g.collected ? 1 : 0)),
     };
   }
 
-  // Validate and apply remote host snapshot (with optional smooth interpolation)
   function applySnapshot(targetState, snap, interpolate, alpha) {
     if (!snap || typeof snap !== 'object') return false;
     if (snap.li !== targetState.levelIndex) return false;
@@ -731,9 +881,7 @@
 
     targetState.tick = Number(snap.tk) || targetState.tick;
     targetState.elapsed = clampNum(snap.el, targetState.elapsed, 0, 99999);
-    if (['playing', 'won', 'lost'].includes(snap.st)) {
-      targetState.status = snap.st;
-    }
+    if (['playing', 'won', 'lost'].includes(snap.st)) targetState.status = snap.st;
     targetState.lossReason = typeof snap.lr === 'string' ? snap.lr.slice(0, 80) : '';
     targetState.fireGems = clampNum(snap.fg, targetState.fireGems, 0, targetState.fireTotal);
     targetState.waterGems = clampNum(snap.wg, targetState.waterGems, 0, targetState.waterTotal);
@@ -744,9 +892,7 @@
       if (!sp || !dp) return;
       const nx = clampNum(sp.x, dp.x, 0, W);
       const ny = clampNum(sp.y, dp.y, 0, H);
-      // Snap instantly on large teleport (e.g. respawn) instead of sliding across screen
-      const dist = Math.hypot(nx - dp.x, ny - dp.y);
-      if (dist > 140 || !interpolate) {
+      if (Math.hypot(nx - dp.x, ny - dp.y) > 140 || !interpolate) {
         dp.x = nx;
         dp.y = ny;
       } else {
@@ -756,9 +902,7 @@
       dp.vx = clampNum(sp.vx, dp.vx, -1200, 1200);
       dp.vy = clampNum(sp.vy, dp.vy, -1200, 1200);
       dp.facing = sp.f < 0 ? -1 : 1;
-      if (['idle', 'run', 'jump', 'fall', 'dead', 'win'].includes(sp.a)) {
-        dp.anim = sp.a;
-      }
+      if (['idle', 'run', 'jump', 'fall', 'dead', 'win'].includes(sp.a)) dp.anim = sp.a;
       dp.animTime = clampNum(sp.at, dp.animTime, 0, 999999);
       dp.squashX = clampNum(sp.sx, 1, 0.5, 1.8);
       dp.squashY = clampNum(sp.sy, 1, 0.5, 1.8);
@@ -773,14 +917,12 @@
         targetState.plates[i].depress = lerp(targetState.plates[i].depress, targetState.plates[i].pressed ? 1 : 0, Math.min(1, t * 1.4));
       }
     }
-
     if (Array.isArray(snap.lv)) {
       for (let i = 0; i < targetState.levers.length && i < snap.lv.length; i++) {
         targetState.levers[i].state = Boolean(snap.lv[i]);
         targetState.levers[i].angle = lerp(targetState.levers[i].angle, targetState.levers[i].state ? 1 : -1, Math.min(1, t * 1.3));
       }
     }
-
     if (Array.isArray(snap.dr)) {
       for (let i = 0; i < targetState.doors.length && i < snap.dr.length; i++) {
         const sd = snap.dr[i];
@@ -790,7 +932,6 @@
         targetState.doors[i].open = Boolean(sd[2]);
       }
     }
-
     if (Array.isArray(snap.ev)) {
       for (let i = 0; i < targetState.elevators.length && i < snap.ev.length; i++) {
         const se = snap.ev[i];
@@ -800,7 +941,6 @@
         targetState.elevators[i].active = Boolean(se[2]);
       }
     }
-
     if (Array.isArray(snap.mp)) {
       for (let i = 0; i < targetState.movingPlatforms.length && i < snap.mp.length; i++) {
         const sm = snap.mp[i];
@@ -809,7 +949,19 @@
         targetState.movingPlatforms[i].y = lerp(targetState.movingPlatforms[i].y, clampNum(sm[1], targetState.movingPlatforms[i].y, -200, H + 200), t);
       }
     }
-
+    if (Array.isArray(snap.bx)) {
+      for (let i = 0; i < targetState.boxes.length && i < snap.bx.length; i++) {
+        const sb = snap.bx[i];
+        if (!Array.isArray(sb)) continue;
+        targetState.boxes[i].x = lerp(targetState.boxes[i].x, clampNum(sb[0], targetState.boxes[i].x, 0, W), t);
+        targetState.boxes[i].y = lerp(targetState.boxes[i].y, clampNum(sb[1], targetState.boxes[i].y, 0, H), t);
+      }
+    }
+    if (Array.isArray(snap.fn)) {
+      for (let i = 0; i < targetState.fans.length && i < snap.fn.length; i++) {
+        targetState.fans[i].active = Boolean(snap.fn[i]);
+      }
+    }
     if (Array.isArray(snap.gm)) {
       for (let i = 0; i < targetState.gems.length && i < snap.gm.length; i++) {
         targetState.gems[i].collected = Boolean(snap.gm[i]);

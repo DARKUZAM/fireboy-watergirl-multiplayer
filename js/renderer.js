@@ -201,6 +201,32 @@
     shakeMag = 0;
   }
 
+  function emitTrailForState(state, levelDef) {
+    if (!state || !levelDef) return;
+    ['fire', 'water'].forEach((role) => {
+      const p = state.players[role];
+      if (!p || !p.alive) return;
+      if (Math.abs(p.vx) > 95 && p.anim !== 'jump' && p.anim !== 'fall' && Math.random() < 0.35) {
+        const col = p.onIce && role === 'fire'
+          ? '#f1f5f9'
+          : role === 'fire'
+            ? '#fb923c'
+            : '#38bdf8';
+        particles.push({
+          x: p.x + p.w / 2 + (Math.random() - 0.5) * 12,
+          y: p.y + p.h - 3,
+          vx: -p.vx * 0.12 + (Math.random() - 0.5) * 18,
+          vy: -15 - Math.random() * 25,
+          life: 0.26 + Math.random() * 0.16,
+          maxLife: 0.42,
+          r: p.onIce && role === 'fire' ? 3.6 : 2.2,
+          color: col,
+          gravity: p.onIce && role === 'fire' ? -50 : 40,
+        });
+      }
+    });
+  }
+
   function updateEffects(dt, levelDef) {
     time += dt;
     if (shakeTime > 0) {
@@ -921,6 +947,105 @@
     }
   }
 
+  function drawFans(ctx, fans) {
+    if (!fans) return;
+    for (let i = 0; i < fans.length; i++) {
+      const f = fans[i];
+      ctx.save();
+      if (f.active) {
+        // Translucent rising air column
+        const grad = ctx.createLinearGradient(0, f.y + f.h, 0, f.y);
+        grad.addColorStop(0, 'rgba(255,255,255,0.22)');
+        grad.addColorStop(0.65, 'rgba(255,255,255,0.08)');
+        grad.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(f.x, f.y, f.w, f.h);
+
+        // Animated swirling wind streaks
+        ctx.strokeStyle = f.color || '#e2e8f0';
+        ctx.lineWidth = 2.2;
+        ctx.lineCap = 'round';
+        for (let s = 0; s < 5; s++) {
+          const sx = f.x + 10 + (s / 4) * (f.w - 20);
+          const phase = ((time * 2.4 + s * 0.27 + i * 0.4) % 1);
+          const sy = f.y + f.h - phase * f.h;
+          const len = 18 + Math.sin(phase * Math.PI) * 20;
+          ctx.globalAlpha = Math.sin(phase * Math.PI) * 0.55;
+          ctx.beginPath();
+          ctx.moveTo(sx + Math.sin(time * 8 + s) * 3, sy);
+          ctx.lineTo(sx - Math.sin(time * 8 + s) * 3, Math.max(f.y, sy - len));
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      // Fan housing at the bottom
+      const by = f.y + f.h - 10;
+      ctx.fillStyle = '#1e293b';
+      roundedRectPath(ctx, f.x - 4, by, f.w + 8, 12, 4);
+      ctx.fill();
+      ctx.strokeStyle = f.active ? (f.color || '#38bdf8') : '#475569';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Spinning blade ticks
+      const cx = f.x + f.w / 2;
+      const spin = f.active ? Math.sin(time * 28) * (f.w * 0.36) : f.w * 0.3;
+      ctx.strokeStyle = f.active ? '#f8fafc' : '#64748b';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(cx - spin, by + 5);
+      ctx.lineTo(cx + spin, by + 5);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawBoxes(ctx, boxes) {
+    if (!boxes) return;
+    for (let i = 0; i < boxes.length; i++) {
+      const b = boxes[i];
+      ctx.save();
+      // Drop shadow
+      ctx.fillStyle = 'rgba(0,0,0,0.34)';
+      ctx.fillRect(b.x + 3, b.y + 5, b.w, b.h);
+
+      // Carved stone/wood pushable crate body
+      const grad = ctx.createLinearGradient(b.x, b.y, b.x + b.w, b.y + b.h);
+      grad.addColorStop(0, '#94a3b8');
+      grad.addColorStop(0.5, '#64748b');
+      grad.addColorStop(1, '#334155');
+      ctx.fillStyle = grad;
+      roundedRectPath(ctx, b.x, b.y, b.w, b.h, 5);
+      ctx.fill();
+
+      // Inner recessed face + cross brace
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
+      ctx.fillRect(b.x + 6, b.y + 6, b.w - 12, b.h - 12);
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(b.x + 6, b.y + 6);
+      ctx.lineTo(b.x + b.w - 6, b.y + b.h - 6);
+      ctx.moveTo(b.x + b.w - 6, b.y + 6);
+      ctx.lineTo(b.x + 6, b.y + b.h - 6);
+      ctx.stroke();
+
+      // Outer border & rivets
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2;
+      roundedRectPath(ctx, b.x, b.y, b.w, b.h, 5);
+      ctx.stroke();
+      ctx.fillStyle = '#e2e8f0';
+      [[5, 5], [b.w - 5, 5], [5, b.h - 5], [b.w - 5, b.h - 5]].forEach(([rx, ry]) => {
+        ctx.beginPath();
+        ctx.arc(b.x + rx, b.y + ry, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.restore();
+    }
+  }
+
   function drawCharacter(ctx, p, label) {
     if (!p.alive) return;
     const isFire = p.role === 'fire';
@@ -1081,15 +1206,36 @@
 
     ctx.restore();
 
+    // Soft contact shadow directly under hero feet
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath();
+    ctx.ellipse(cx, footY + 1, p.onGround ? 14 : 9, p.onGround ? 4 : 2.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
     // Subtle role tag above head in multiplayer so players always spot themselves instantly
     if (label) {
       ctx.save();
+      const isYou = label === 'YOU';
+      if (isYou) {
+        ctx.strokeStyle = isFire ? 'rgba(251,146,60,0.65)' : 'rgba(56,189,248,0.65)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(cx, footY + 1, 18, 5.5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       ctx.font = 'bold 11px "Segoe UI", system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
-      const tw = ctx.measureText(label).width + 10;
+      ctx.fillStyle = isYou ? 'rgba(15, 23, 42, 0.9)' : 'rgba(15, 23, 42, 0.68)';
+      const tw = ctx.measureText(label).width + 12;
       roundedRectPath(ctx, cx - tw / 2, footY - 76, tw, 17, 6);
       ctx.fill();
+      if (isYou) {
+        ctx.strokeStyle = isFire ? '#fb923c' : '#38bdf8';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      }
       ctx.fillStyle = isFire ? '#fdba74' : '#7dd3fc';
       ctx.fillText(label, cx, footY - 64);
       ctx.restore();
@@ -1126,11 +1272,13 @@
     drawExits(ctx, levelDef.exits, state.players);
     drawSolids(ctx, levelDef.solids, theme);
     drawPools(ctx, levelDef.pools);
+    drawFans(ctx, state.fans);
     drawPlatforms(ctx, state.movingPlatforms, false);
     drawPlatforms(ctx, state.elevators, true);
     drawPlates(ctx, state.plates);
     drawLevers(ctx, state.levers);
     drawDoors(ctx, state.doors);
+    drawBoxes(ctx, state.boxes);
     drawGems(ctx, state.gems);
 
     const fireLabel = o.labels ? o.labels.fire : '';
@@ -1146,6 +1294,7 @@
   global.FBWG.Renderer = {
     THEMES,
     updateEffects,
+    emitTrailForState,
     emitEventFX,
     clearParticles,
     render,
