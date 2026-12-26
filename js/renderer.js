@@ -93,11 +93,11 @@
   function seedMotes(themeKey) {
     currentThemeKey = themeKey;
     ambientMotes = [];
-    for (let i = 0; i < 34; i++) {
+    for (let i = 0; i < 42; i++) {
       ambientMotes.push({
-        x: Math.random() * 1280,
-        y: Math.random() * 720,
-        r: 1.4 + Math.random() * 2.6,
+        x: Math.random() * 1600,
+        y: Math.random() * 900,
+        r: 1.5 + Math.random() * 2.8,
         vx: (Math.random() - 0.5) * 14,
         vy: themeKey === 'ice' ? 18 + Math.random() * 24 : -8 - Math.random() * 16,
         phase: Math.random() * Math.PI * 2,
@@ -255,10 +255,10 @@
       const m = ambientMotes[i];
       m.x += (m.vx + Math.sin(time * 0.9 + m.phase) * 9) * dt;
       m.y += m.vy * dt;
-      if (m.y < -10) m.y = 730;
-      if (m.y > 730) m.y = -10;
-      if (m.x < -10) m.x = 1290;
-      if (m.x > 1290) m.x = -10;
+      if (m.y < -10) m.y = 910;
+      if (m.y > 910) m.y = -10;
+      if (m.x < -10) m.x = 1610;
+      if (m.x > 1610) m.x = -10;
     }
 
     // Occasional pool bubbles / embers
@@ -292,8 +292,8 @@
   }
 
   function drawBackground(ctx, theme, themeKey) {
-    const W = 1280;
-    const H = 720;
+    const W = 1600;
+    const H = 900;
 
     // Gradient backdrop
     const grad = ctx.createLinearGradient(0, 0, 0, H);
@@ -322,28 +322,27 @@
     }
 
     // Background arches & temple columns
-    for (let i = 0; i < 4; i++) {
-      const cx = 170 + i * 315;
+    for (let i = 0; i < 5; i++) {
+      const cx = 175 + i * 315;
       ctx.fillStyle = theme.archColor;
       ctx.beginPath();
-      ctx.arc(cx, 250, 118, Math.PI, 0);
-      ctx.lineTo(cx + 118, H);
-      ctx.lineTo(cx - 118, H);
+      ctx.arc(cx, 290, 122, Math.PI, 0);
+      ctx.lineTo(cx + 122, H);
+      ctx.lineTo(cx - 122, H);
       ctx.closePath();
       ctx.fill();
 
-      // Inner arch recess
       ctx.fillStyle = 'rgba(0,0,0,0.22)';
       ctx.beginPath();
-      ctx.arc(cx, 260, 88, Math.PI, 0);
-      ctx.lineTo(cx + 88, H);
-      ctx.lineTo(cx - 88, H);
+      ctx.arc(cx, 300, 90, Math.PI, 0);
+      ctx.lineTo(cx + 90, H);
+      ctx.lineTo(cx - 90, H);
       ctx.closePath();
       ctx.fill();
     }
 
     // Tall carved pillars
-    const pillarXs = [90, 395, 705, 1010, 1190];
+    const pillarXs = [100, 440, 800, 1160, 1500];
     pillarXs.forEach((px) => {
       ctx.fillStyle = theme.pillar;
       ctx.fillRect(px - 22, 24, 44, H - 48);
@@ -351,8 +350,7 @@
       ctx.fillRect(px - 18, 24, 8, H - 48);
       ctx.fillStyle = 'rgba(0,0,0,0.22)';
       ctx.fillRect(px + 12, 24, 10, H - 48);
-      // Pillar rings
-      [190, 360, 520].forEach((ry) => {
+      [220, 440, 660].forEach((ry) => {
         ctx.fillStyle = theme.pillarHi;
         ctx.fillRect(px - 26, ry, 52, 8);
       });
@@ -361,13 +359,13 @@
     // Diagonal light shafts
     ctx.save();
     ctx.fillStyle = theme.rayColor;
-    for (let i = 0; i < 4; i++) {
-      const bx = 140 + i * 300 + Math.sin(time * 0.25 + i) * 18;
+    for (let i = 0; i < 5; i++) {
+      const bx = 120 + i * 310 + Math.sin(time * 0.25 + i) * 18;
       ctx.beginPath();
       ctx.moveTo(bx, 0);
-      ctx.lineTo(bx + 120, 0);
-      ctx.lineTo(bx + 290, H);
-      ctx.lineTo(bx + 110, H);
+      ctx.lineTo(bx + 130, 0);
+      ctx.lineTo(bx + 340, H);
+      ctx.lineTo(bx + 120, H);
       ctx.closePath();
       ctx.fill();
     }
@@ -497,7 +495,7 @@
     for (let i = 0; i < solids.length; i++) {
       const s = solids[i];
       // Drop shadow beneath floating ledges
-      if (s.y > 0 && s.y + s.h < 720) {
+      if (s.y > 0 && s.y + s.h < 900) {
         ctx.fillStyle = 'rgba(0,0,0,0.34)';
         ctx.fillRect(s.x + 3, s.y + 6, s.w, s.h);
       }

@@ -8,9 +8,9 @@
   'use strict';
 
   const FIXED_DT = 1 / 60;
-  const GRAVITY = 1540;
-  const JUMP_VEL = -555; // Apex ~100px — high enough for every step, low enough to never bonk corridors!
-  const MOVE_SPEED = 296;
+  const GRAVITY = 1520;
+  const JUMP_VEL = -592; // Apex ~115px; effortless 90px climbs & still fits under 155-175px ceilings!
+  const MOVE_SPEED = 310;
   const GROUND_ACCEL = 2900;
   const GROUND_FRICTION = 3100;
   // Authentic Ice Temple feel: Fireboy slides quickly, Watergirl grips cleanly
